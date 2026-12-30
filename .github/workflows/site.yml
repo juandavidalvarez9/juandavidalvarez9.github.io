@@ -1,0 +1,95 @@
+name: Site
+
+# Checks the portal, opens it in headless Chrome and publishes it on GitHub
+# Pages. If anything fails, nothing is published and the old site stays.
+# Pull requests run the same checks but do not publish.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Run it by hand from the Actions tab.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops its previous run. A publication is never
+# stopped halfway.
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: check / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      # Let both finish, so one failure does not hide another.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      # Actions are pinned to a full commit. Dependabot keeps them up to date.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Install the pinned dependencies
+        run: uv sync --locked
+
+      - name: Run every check
+        run: uv run poe check
+
+  browser:
+    name: build and open in Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Install the pinned dependencies
+        run: uv sync --locked
+
+      - name: Test the site in headless Chrome
+        run: uv run poe test-browser
+
+      - name: Build the site
+        run: uv run poe build
+
+      - name: Save the site for the publication
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  publish:
+    name: publish on GitHub Pages
+    needs: [check, browser]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write # deploy to GitHub Pages
+      id-token: write # prove to Pages that the deployment comes from here
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the site
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
