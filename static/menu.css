@@ -1,0 +1,36 @@
+/* The menu that every product page shares. The portal publishes it at
+   /menu.css. Every rule starts with .portfolio-menu, so it cannot change
+   anything else on the page that loads it. */
+.portfolio-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--line, #8a949e);
+  font-size: 0.95rem;
+}
+
+.portfolio-menu a {
+  padding: 0.6rem 0;
+  border-bottom: 3px solid transparent;
+  color: var(--accent, LinkText);
+  text-decoration: none;
+}
+
+.portfolio-menu a:first-child {
+  color: inherit;
+  font-weight: 600;
+}
+
+.portfolio-menu a:hover {
+  text-decoration: underline;
+}
+
+.portfolio-menu a[aria-current="page"] {
+  border-bottom-color: currentColor;
+}
+
+.portfolio-menu a:focus-visible {
+  outline: 3px solid var(--accent, Highlight);
+  outline-offset: 2px;
+}

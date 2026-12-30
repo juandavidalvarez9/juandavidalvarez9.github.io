@@ -1,0 +1,99 @@
+{
+  "products": [
+    {
+      "name": "Colombian medicines catalog",
+      "menu": "Medicines catalog",
+      "status": "available",
+      "summary": "Colombia's official register of medicines (the CUM of INVIMA) as clean, versioned tables. Search them here or download them.",
+      "data": "the CUM of INVIMA",
+      "builds_on": [],
+      "page": "https://juandavidalvarez9.github.io/colombia-medicines-catalog/",
+      "repository": "https://github.com/juandavidalvarez9/colombia-medicines-catalog",
+      "package": "https://pypi.org/project/colombia-medicines-catalog/",
+      "search": {
+        "label": "Search by product, active ingredient, code or company",
+        "placeholder": "acetaminofen 500"
+      }
+    },
+    {
+      "name": "Medicines normalizer",
+      "menu": "Normalizer",
+      "status": "in_progress",
+      "summary": "Will turn the description of a medicine, written in any way, into its active ingredient, strength and dosage form. Its lists of ingredients, brands, forms and units are in the repository. It does not normalize descriptions yet.",
+      "data": "lists of INVIMA and the FDA",
+      "builds_on": [
+        "Colombian medicines catalog"
+      ],
+      "repository": "https://github.com/juandavidalvarez9/colombia-medicines-normalizer"
+    },
+    {
+      "name": "Catalog tools for AI assistants",
+      "menu": "AI tools",
+      "status": "planned",
+      "summary": "Let an AI assistant query the catalog with well-defined tools, through an MCP server.",
+      "builds_on": [
+        "Colombian medicines catalog",
+        "Medicines normalizer"
+      ]
+    },
+    {
+      "name": "Shortage monitor",
+      "menu": "Shortages",
+      "status": "planned",
+      "summary": "Turn the monthly lists of medicines in short supply into a history, with alerts when a status changes.",
+      "data": "supply and shortage lists of INVIMA",
+      "builds_on": []
+    },
+    {
+      "name": "Drug safety signals",
+      "menu": "Safety signals",
+      "status": "planned",
+      "summary": "Compute statistical signals (PRR and ROR) from reports of adverse events. A signal does not prove that a medicine causes harm.",
+      "data": "adverse event reports of openFDA",
+      "builds_on": []
+    },
+    {
+      "name": "Label search",
+      "menu": "Labels",
+      "status": "planned",
+      "summary": "Search in Spanish through medicine labels written in English.",
+      "data": "product labels of openFDA",
+      "builds_on": []
+    },
+    {
+      "name": "Assistant with cited answers",
+      "menu": "Assistant",
+      "status": "planned",
+      "summary": "Answer questions about a medicine and cite the exact source of each answer. It will not give medical advice.",
+      "builds_on": [
+        "Colombian medicines catalog",
+        "Drug safety signals",
+        "Label search"
+      ]
+    },
+    {
+      "name": "Public contract indicators",
+      "menu": "Contracts",
+      "status": "planned",
+      "summary": "Point out unusual public contracts with statistical indicators. An unusual contract is not an accusation.",
+      "data": "SECOP II, the electronic contracts of Colombia",
+      "builds_on": []
+    },
+    {
+      "name": "Platform",
+      "menu": "Platform",
+      "status": "planned",
+      "summary": "Put the other products behind one API.",
+      "builds_on": [
+        "Colombian medicines catalog",
+        "Medicines normalizer",
+        "Catalog tools for AI assistants",
+        "Shortage monitor",
+        "Drug safety signals",
+        "Label search",
+        "Assistant with cited answers",
+        "Public contract indicators"
+      ]
+    }
+  ]
+}
