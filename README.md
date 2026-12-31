@@ -22,7 +22,7 @@ file to change: the page, the counts and the menu of every product follow it.
 | `builds_on` | Names of the products it uses, which must be above it in the list |
 | `page` | Its page, under `https://juandavidalvarez9.github.io/` |
 | `repository`, `package` | Its code on GitHub and its package on PyPI |
-| `search` | The label and the example of a search box that opens `page` with `?q=` |
+| `search` | The label and the example of a box that opens `page` with `?q=` |
 
 The build refuses a planned product with links, and an available one without a
 page. A product being built can have a page: it is shown as a test page.

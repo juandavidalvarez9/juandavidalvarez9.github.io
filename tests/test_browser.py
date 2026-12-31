@@ -19,6 +19,7 @@ import build
 pytestmark = pytest.mark.browser
 
 CATALOG = f"{build.SITE}colombia-medicines-catalog/"
+NORMALIZER = f"{build.SITE}colombia-medicines-normalizer/"
 TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css",
@@ -72,7 +73,7 @@ def serve(page: Page, site: Path, missing: tuple[str, ...] = ()) -> list[str]:
             problems.append(f"asked for {route.request.url}")
             route.abort()
             return
-        if route.request.url.startswith(CATALOG):
+        if route.request.url.startswith((CATALOG, NORMALIZER)):
             route.fulfill(content_type=TYPES[".html"], body=PRODUCT)
             return
         path = site / (url.path.strip("/") or "index.html")
@@ -195,16 +196,19 @@ def test_the_page_is_whole_without_javascript(browser: Browser, site: Path) -> N
     page.close()
 
 
-def test_the_search_opens_the_catalog(browser: Browser, site: Path) -> None:
+@pytest.mark.parametrize(("number", "address"), [(1, CATALOG), (2, NORMALIZER)])
+def test_a_search_opens_its_product(
+    browser: Browser, site: Path, number: int, address: str
+) -> None:
     page = browser.new_page()
     problems = serve(page, site)
     page.goto(build.SITE)
 
-    page.fill("input[name=q]", "acetaminofen 500")
-    page.press("input[name=q]", "Enter")
-    page.wait_for_url(f"{CATALOG}**")
+    page.fill(f"#q{number}", "acetaminofen 500")
+    page.press(f"#q{number}", "Enter")
+    page.wait_for_url(f"{address}**")
 
-    assert page.url == f"{CATALOG}?q=acetaminofen+500"
+    assert page.url == f"{address}?q=acetaminofen+500"
     assert problems == []
     page.close()
 
@@ -223,7 +227,9 @@ def test_a_product_page_gets_the_whole_menu(browser: Browser, site: Path) -> Non
     items = page.locator("#menu-products li")
     assert items.count() == len(build.load())
     assert items.first.inner_text().split("\n") == ["Medicines catalog", "Ready to use"]
-    assert page.locator("#menu-products a").count() == 1  # planned ones are text
+    # Only a product with a page is a link: the planned ones are text.
+    pages = [p.page for p in build.load() if p.page]
+    assert page.locator("#menu-products a").count() == len(pages) == 2
     page.keyboard.press("Escape")
     assert page.is_hidden("#menu-products")
     assert page.evaluate("document.activeElement.textContent") == "Products"

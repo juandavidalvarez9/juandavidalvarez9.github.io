@@ -13,6 +13,7 @@ import pytest
 import build
 
 CATALOG = "https://juandavidalvarez9.github.io/colombia-medicines-catalog/"
+NORMALIZER = "https://juandavidalvarez9.github.io/colombia-medicines-normalizer/"
 Entry = dict[str, Any]
 
 
@@ -103,7 +104,7 @@ def test_only_what_exists_has_a_link(index: Reader) -> None:
         allowed.add(f"#{product.slug}")
 
     assert set(index.values("a", "href")) == allowed
-    assert index.values("form", "action") == [CATALOG]
+    assert index.values("form", "action") == [CATALOG, NORMALIZER]
 
 
 def test_each_link_inside_the_page_has_its_product(index: Reader) -> None:
@@ -176,7 +177,7 @@ def test_the_menu_has_every_product_and_links_only_the_pages(
     assert [(p["name"], p["status"]) for p in menu["products"]] == [
         (p.menu, p.status) for p in products
     ]
-    assert [p["href"] for p in menu["products"] if "href" in p] == [CATALOG]
+    assert [p["href"] for p in menu["products"] if "href" in p] == [CATALOG, NORMALIZER]
     shown = [attrs for tag, attrs in index.tags if tag == "a"][:2]
     assert [attrs["href"] for attrs in shown] == [build.SITE, CATALOG]
     assert [attrs.get("aria-current") for attrs in shown] == ["page", None]
@@ -201,14 +202,18 @@ def test_the_site_has_no_folder_of_a_product(site: Path) -> None:
 
 def test_a_new_page_only_needs_products_json(tmp_path: Path) -> None:
     products = entries()
-    page = f"{build.SITE}colombia-medicines-normalizer/"
-    products[1]["page"] = page
+    page = f"{build.SITE}shortages/"
+    products[3] |= {
+        "status": "in_progress",
+        "page": page,
+        "repository": f"{build.PROFILE}/shortages",
+    }
 
     build.build(tmp_path / "site", write(tmp_path, products))
 
     menu = json.loads((tmp_path / "site" / "menu.json").read_text(encoding="utf-8"))
-    assert menu["products"][1] == {
-        "name": "Normalizer",
+    assert menu["products"][3] == {
+        "name": "Shortages",
         "status": "in_progress",
         "href": page,
     }
@@ -238,6 +243,9 @@ def test_a_second_search_goes_with_its_product(tmp_path: Path) -> None:
 
     assert text.index(CATALOG + '" method') < text.index("<main")
     assert text.index('normalizer/" method') > text.index("Being built</h2>")
+    # The button of a test page does not promise a search that is ready.
+    assert text.count('type="submit">Search</button>') == 1
+    assert text.count('type="submit">Try it</button>') == 1
 
 
 def test_text_is_escaped(tmp_path: Path) -> None:
@@ -261,7 +269,7 @@ def test_text_is_escaped(tmp_path: Path) -> None:
         (2, {"colour": "red"}, "unknown field colour"),
         (2, {"name": "Colombian medicines catalog"}, "the name is repeated"),
         (2, {"builds_on": ["Platform"]}, "which is not before it"),
-        (2, {"search": {"label": "x", "placeholder": "y"}}, "a search but no page"),
+        (2, {"page": None}, "a search but no page"),
         (1, {"search": {"label": "x"}}, "search needs a label and a placeholder"),
         (1, {"page": "https://example.com/"}, "page does not start with"),
         (1, {"page": f"{build.SITE}catalog"}, "page does not end with /"),
