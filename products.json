@@ -24,7 +24,12 @@
       "builds_on": [
         "Colombian medicines catalog"
       ],
-      "repository": "https://github.com/juandavidalvarez9/colombia-medicines-normalizer"
+      "page": "https://juandavidalvarez9.github.io/colombia-medicines-normalizer/",
+      "repository": "https://github.com/juandavidalvarez9/colombia-medicines-normalizer",
+      "search": {
+        "label": "Read a description, in Spanish, with the test version",
+        "placeholder": "loratadina 10 mg tabletas"
+      }
     },
     {
       "name": "Catalog tools for AI assistants",

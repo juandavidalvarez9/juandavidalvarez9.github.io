@@ -235,13 +235,14 @@ def search_form(product: Product) -> str:
     if not product.search or not product.page:
         return ""
     name = f"q{product.number}"
+    button = "Search" if product.status == "available" else "Try it"
     return f"""
           <form action="{escape(product.page)}" method="get" role="search">
             <label class="label" for="{name}">{escape(product.search["label"])}</label>
             <div class="search">
               <input id="{name}" name="q" type="search" autocomplete="off" required
                      placeholder="{escape(product.search["placeholder"])}">
-              <button class="button primary" type="submit">Search</button>
+              <button class="button primary" type="submit">{button}</button>
             </div>
           </form>"""
 
