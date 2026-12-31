@@ -1,36 +1,123 @@
 /* The menu that every product page shares. The portal publishes it at
    /menu.css. Every rule starts with .portfolio-menu, so it cannot change
-   anything else on the page that loads it. */
+   anything else on the page that loads it. It is always light, and it works
+   on a page that does not have the shared style. */
 .portfolio-menu {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1.25rem;
-  margin-bottom: 1.5rem;
+  align-items: center;
+  gap: 0 1.5rem;
+  padding-block: 0.35rem;
+  padding-inline: max(
+    var(--gutter, 0px),
+    calc((100% - var(--wide, 100%)) / 2)
+  );
   border-bottom: 1px solid var(--line, #8a949e);
-  font-size: 0.95rem;
 }
 
 .portfolio-menu a {
   padding: 0.6rem 0;
-  border-bottom: 3px solid transparent;
   color: var(--accent, LinkText);
   text-decoration: none;
 }
 
-.portfolio-menu a:first-child {
+.portfolio-menu > a:first-child {
   color: inherit;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .portfolio-menu a:hover {
   text-decoration: underline;
 }
 
-.portfolio-menu a[aria-current="page"] {
-  border-bottom-color: currentColor;
+.portfolio-menu > a[aria-current="page"] {
+  box-shadow: inset 0 -3px currentColor;
 }
 
-.portfolio-menu a:focus-visible {
+.portfolio-menu a:focus-visible,
+.portfolio-menu button:focus-visible {
   outline: 3px solid var(--accent, Highlight);
   outline-offset: 2px;
+}
+
+.portfolio-menu .menu-products {
+  position: relative;
+  margin-left: auto;
+}
+
+.portfolio-menu button {
+  min-height: 2.75rem;
+  padding: 0.4rem 1.1rem;
+  border: 1px solid #767b91;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1b1f3b;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.portfolio-menu button:hover {
+  border-color: #1f3fd0;
+  background: #e8ecff;
+}
+
+.portfolio-menu button::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-left: 0.6em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.2em) rotate(45deg);
+}
+
+.portfolio-menu button[aria-expanded="true"]::after {
+  transform: rotate(225deg);
+}
+
+.portfolio-menu ul {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid #767b91;
+  border-radius: 1rem;
+  background: #ffffff;
+  color: #1b1f3b;
+  box-shadow: 0 1rem 2.5rem rgb(27 31 59 / 0.18);
+  list-style: none;
+}
+
+.portfolio-menu ul[hidden] {
+  display: none;
+}
+
+.portfolio-menu li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border-radius: 0.6rem;
+}
+
+.portfolio-menu li a {
+  flex: 1;
+  color: #1f3fd0;
+  font-weight: 700;
+}
+
+.portfolio-menu li a[aria-current="page"] {
+  color: #1b1f3b;
+}
+
+.portfolio-menu li span {
+  color: #565b73;
 }

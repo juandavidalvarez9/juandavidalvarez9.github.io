@@ -100,25 +100,61 @@ def test_only_what_exists_has_a_link(index: Reader) -> None:
     allowed = {build.SITE, build.PROFILE}
     for product in build.load():
         allowed |= {u for u in (product.page, product.repository, product.package) if u}
+        allowed.add(f"#{product.slug}")
 
     assert set(index.values("a", "href")) == allowed
     assert index.values("form", "action") == [CATALOG]
 
 
-def test_the_page_loads_only_its_own_files(index: Reader) -> None:
-    """No script, no tracker and nothing from another site."""
+def test_each_link_inside_the_page_has_its_product(index: Reader) -> None:
+    places = index.values("li", "id")
+
+    for product in build.load():
+        assert places.count(product.slug) == 1
+        # At least the blister pack leads to it.
+        assert f"#{product.slug}" in index.values("a", "href")
+
+
+def test_the_details_say_both_ends_of_a_connection(index: Reader) -> None:
+    ready = index.sections["Ready to use"]
+
+    assert "Builds on" not in ready  # the catalog uses no other product
+    assert "the CUM of INVIMA" in ready
+    used_by = ready.split("Used by")[1]
+    for product in build.load():
+        uses = "Colombian medicines catalog" in product.builds_on
+        assert (product.name in used_by) == uses, product.name
+
+
+def test_the_page_loads_only_its_own_files(site: Path, index: Reader) -> None:
+    """No tracker and nothing from another site."""
     tags = {tag for tag, _ in index.tags}
-    assert not tags & {"script", "img", "iframe", "object", "embed", "video", "audio"}
-    loaded = [
+    assert not tags & {"img", "iframe", "object", "embed", "video", "audio"}
+    styles = [
         attrs["href"]
         for tag, attrs in index.tags
-        if tag == "link" and attrs["rel"] != "canonical"
+        if tag == "link" and attrs["rel"] == "stylesheet"
     ]
-    assert loaded == ["data:,", "style.css", "menu.css"]
-    for name in ("style.css", "menu.css"):
-        css = (build.STATIC / name).read_text(encoding="utf-8")
-        assert "url(" not in css
-        assert "@import" not in css
+    assert styles == ["portfolio.css", "style.css", "menu.css"]
+    scripts = index.values("script", "src")
+    assert scripts == ["menu.js", "portal.js"]
+    for name in [*styles, *scripts]:
+        assert name is not None
+        assert (site / name).is_file()
+        text = (site / name).read_text(encoding="utf-8")
+        assert "http" not in text
+        assert "@import" not in text
+        for used in re.findall(r"url\(\"([^\"]+)\"\)", text):
+            assert (site / used).is_file(), used
+
+
+def test_the_page_works_without_its_scripts(index: Reader) -> None:
+    """The controls that need a script are hidden until it shows them."""
+    tools = next(attrs for _, attrs in index.tags if attrs.get("id") == "tools")
+
+    assert "hidden" in tools
+    assert index.values("details", "open") == [None] * 9
+    assert not any("hidden" in a for tag, a in index.tags if tag in ("section", "li"))
 
 
 def test_the_search_opens_the_catalog_with_the_words(index: Reader) -> None:
@@ -130,25 +166,34 @@ def test_the_search_opens_the_catalog_with_the_words(index: Reader) -> None:
     assert field["id"] in index.values("label", "for")
 
 
-def test_the_menu_has_the_portal_and_each_page(site: Path, index: Reader) -> None:
-    links = json.loads((site / "menu.json").read_text(encoding="utf-8"))
+def test_the_menu_has_every_product_and_links_only_the_pages(
+    site: Path, index: Reader
+) -> None:
+    menu = json.loads((site / "menu.json").read_text(encoding="utf-8"))
 
-    assert links == [
-        {"name": build.OWNER, "href": build.SITE},
-        {"name": "Medicines catalog", "href": CATALOG},
+    assert menu["home"] == {"name": build.OWNER, "href": build.SITE}
+    products = build.load()
+    assert [(p["name"], p["status"]) for p in menu["products"]] == [
+        (p.menu, p.status) for p in products
     ]
-    shown = [attrs for tag, attrs in index.tags if tag == "a"][: len(links)]
-    assert [attrs["href"] for attrs in shown] == [item["href"] for item in links]
+    assert [p["href"] for p in menu["products"] if "href" in p] == [CATALOG]
+    shown = [attrs for tag, attrs in index.tags if tag == "a"][:2]
+    assert [attrs["href"] for attrs in shown] == [build.SITE, CATALOG]
     assert [attrs.get("aria-current") for attrs in shown] == ["page", None]
 
 
 def test_the_site_has_no_folder_of_a_product(site: Path) -> None:
     """github.io/<name>/ belongs to the repository <name>, never to the portal."""
     assert sorted(path.name for path in site.iterdir()) == [
+        "atkinson-license.txt",
+        "atkinson.woff2",
         "index.html",
         "menu.css",
         "menu.js",
         "menu.json",
+        "portal.js",
+        "portfolio.css",
+        "portfolio.js",
         "style.css",
     ]
     assert all(path.is_file() for path in site.iterdir())
@@ -161,10 +206,14 @@ def test_a_new_page_only_needs_products_json(tmp_path: Path) -> None:
 
     build.build(tmp_path / "site", write(tmp_path, products))
 
-    links = json.loads((tmp_path / "site" / "menu.json").read_text(encoding="utf-8"))
-    assert links[-1] == {"name": "Normalizer", "href": page}
+    menu = json.loads((tmp_path / "site" / "menu.json").read_text(encoding="utf-8"))
+    assert menu["products"][1] == {
+        "name": "Normalizer",
+        "status": "in_progress",
+        "href": page,
+    }
     index = Reader((tmp_path / "site" / "index.html").read_text(encoding="utf-8"))
-    assert index.values("a", "href").count(page) == 2  # the menu and its card
+    assert index.values("a", "href").count(page) == 3  # the menu, its name, Open
     assert "This is a test page" in index.sections["Being built"]
 
 
@@ -176,6 +225,19 @@ def test_the_counts_follow_the_products(tmp_path: Path) -> None:
     assert "One is ready to use.\n" in text
     assert "Planned" not in text
     assert "Being built" not in text
+    assert "Used by" not in text
+
+
+def test_a_second_search_goes_with_its_product(tmp_path: Path) -> None:
+    """The first search opens the page; any other one is in its product."""
+    products = entries()
+    products[1]["page"] = f"{build.SITE}normalizer/"
+    products[1]["search"] = {"label": "Normalize", "placeholder": "x"}
+
+    text = build.page(build.load(write(tmp_path, products)))
+
+    assert text.index(CATALOG + '" method') < text.index("<main")
+    assert text.index('normalizer/" method') > text.index("Being built</h2>")
 
 
 def test_text_is_escaped(tmp_path: Path) -> None:
@@ -184,7 +246,7 @@ def test_text_is_escaped(tmp_path: Path) -> None:
 
     text = build.page(build.load(write(tmp_path, products)))
 
-    assert "<script" not in text
+    assert "<script>" not in text
     assert "&lt;script&gt;" in text
 
 
@@ -234,7 +296,8 @@ def test_building_twice_gives_the_same_bytes(site: Path, tmp_path: Path) -> None
 
     for path in site.iterdir():
         assert (tmp_path / "site" / path.name).read_bytes() == path.read_bytes()
-        assert b"\r" not in path.read_bytes()
+        if path.suffix != ".woff2":
+            assert b"\r" not in path.read_bytes()
 
 
 def test_the_command_builds_the_site(
@@ -278,17 +341,33 @@ def test_every_menu_rule_is_only_for_the_menu() -> None:
         ), selector
 
 
-# Colors: WCAG 2.2 AA asks for a contrast of 4.5 for text.
+# The pages are always light. Colors: WCAG 2.2 AA asks for a contrast of 4.5
+# for text and 3 for the edge of a control.
 
 
-def tokens() -> dict[str, dict[str, str]]:
-    css = (build.STATIC / "style.css").read_text(encoding="utf-8")
-    light, dark = (
-        dict(re.findall(r"--([a-z-]+): (#[0-9a-f]{6});", block))
-        for block in re.findall(r":root \{(.*?)\}", css, flags=re.DOTALL)
-    )
-    assert light.keys() == dark.keys()
-    return {"light": light, "dark": dark}
+def css() -> dict[str, str]:
+    return {p.name: p.read_text(encoding="utf-8") for p in build.STATIC.glob("*.css")}
+
+
+def tokens() -> dict[str, str]:
+    (root,) = re.findall(r":root \{(.*?)\}", css()["portfolio.css"], flags=re.DOTALL)
+    return dict(re.findall(r"--([a-z-]+): (#[0-9a-f]{6});", root))
+
+
+def test_there_is_no_dark_theme(index: Reader) -> None:
+    assert "color-scheme: only light;" in css()["portfolio.css"]
+    metas = {attrs.get("name"): attrs.get("content") for _, attrs in index.tags}
+    assert metas["color-scheme"] == "only light"
+    for name, text in css().items():
+        assert "prefers-color-scheme" not in text, name
+        assert "light-dark(" not in text, name
+
+
+def test_every_color_used_exists() -> None:
+    text = "".join(css()[name] for name in ("portfolio.css", "style.css"))
+    known = set(re.findall(r"(--[a-z-]+):", text))
+
+    assert set(re.findall(r"var\((--[a-z-]+)", text)) <= known
 
 
 def luminance(color: str) -> float:
@@ -305,20 +384,27 @@ def contrast(one: str, two: str) -> float:
     return (high + 0.05) / (low + 0.05)
 
 
-@pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize(
     ("front", "back", "least"),
     [
-        ("text", "page", 4.5),
-        ("text", "surface", 4.5),
+        ("ink", "page", 4.5),
+        ("ink", "foil", 4.5),
+        ("ink", "sun", 4.5),
         ("muted", "page", 4.5),
-        ("muted", "surface", 4.5),
+        ("muted", "foil", 4.5),
         ("accent", "page", 4.5),
-        ("accent", "surface", 4.5),
+        ("accent", "foil", 4.5),
+        ("accent-deep", "accent-soft", 4.5),
         ("on-accent", "accent", 4.5),
+        ("on-accent", "accent-deep", 4.5),
+        ("good", "good-soft", 4.5),
+        ("bad", "bad-soft", 4.5),
+        ("edge", "page", 3),
+        ("edge", "foil", 3),
+        ("accent", "sun", 3),
     ],
 )
-def test_colors_can_be_read(theme: str, front: str, back: str, least: float) -> None:
-    colors = tokens()[theme]
+def test_colors_can_be_read(front: str, back: str, least: float) -> None:
+    colors = tokens()
 
     assert contrast(colors[front], colors[back]) >= least

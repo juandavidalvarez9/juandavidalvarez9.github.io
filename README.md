@@ -27,6 +27,18 @@ file to change: the page, the counts and the menu of every product follow it.
 The build refuses a planned product with links, and an available one without a
 page. A product being built can have a page: it is shown as a test page.
 
+## Give a product page the shared style
+
+Copy these files of [`static/`](static) next to the page, without changes:
+`portfolio.css`, `portfolio.js`, `atkinson.woff2` and `atkinson-license.txt`.
+What only that page needs goes in its own `style.css`.
+
+Each repository carries its copy, so a page looks right even if this site
+fails, and its tests run on what it publishes. When the style changes here,
+raise the version at the top of both `portfolio` files and copy them again.
+
+The pages are always light: there is no dark theme.
+
 ## Give a product page the menu
 
 The page must be published under `https://juandavidalvarez9.github.io/`. Add
@@ -47,8 +59,9 @@ And this at the start of its `<body>`, with its own name and address:
 </nav>
 ```
 
-The script then lists every product that has a page. If this site fails, the
-product page keeps the two links it came with and works as before.
+The script then adds a button that opens the list of every product, with its
+status. Only a product with a page is a link. If this site fails, the product
+page keeps the two links it came with and works as before.
 
 ## Run it
 
@@ -65,10 +78,11 @@ uv run python -m http.server --directory site
 `uv run poe check` runs the format check, the linter, the type checker and the
 tests, and fails if branch coverage is under 90%. The tests check the rules of
 `products.json`, that the page links only to what exists, that it loads nothing
-from another site and that its colors can be read in the light and dark themes.
+from another site, that it has no dark theme and that its colors can be read.
 
 `uv run poe test-browser` opens the site in headless Chrome, from 320 to 1280
-pixels wide. It needs Google Chrome.
+pixels wide, and uses its filters, details and menu, also with the keyboard and
+without JavaScript. It needs Google Chrome.
 
 GitHub runs both on each pull request. A merge to `main` publishes the site
 only if both pass.
@@ -76,10 +90,12 @@ only if both pass.
 ## Limits
 
 - The page does not check that the links answer.
-- The menu lists its links in rows. With nine products it takes four rows on a
-  phone.
-- A product page without JavaScript shows only the portal and itself.
+- Without JavaScript the page has no filters, and a product page shows only the
+  portal and itself in its menu.
+- The copies of the shared style in the other repositories are not compared
+  with this one.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The typeface, Atkinson Hyperlegible Next, is under the
+[SIL Open Font License](static/atkinson-license.txt).

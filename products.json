@@ -11,7 +11,7 @@
       "repository": "https://github.com/juandavidalvarez9/colombia-medicines-catalog",
       "package": "https://pypi.org/project/colombia-medicines-catalog/",
       "search": {
-        "label": "Search by product, active ingredient, code or company",
+        "label": "Search the medicines catalog by product, active ingredient, code or company",
         "placeholder": "acetaminofen 500"
       }
     },
@@ -19,7 +19,7 @@
       "name": "Medicines normalizer",
       "menu": "Normalizer",
       "status": "in_progress",
-      "summary": "Will turn the description of a medicine, written in any way, into its active ingredient, strength and dosage form. Its lists of ingredients, brands, forms and units are in the repository. It does not normalize descriptions yet.",
+      "summary": "Turns the description of a medicine registered in Colombia into its active ingredients, strength and dosage form. It leaves empty what the text does not say, and it can be wrong.",
       "data": "lists of INVIMA and the FDA",
       "builds_on": [
         "Colombian medicines catalog"

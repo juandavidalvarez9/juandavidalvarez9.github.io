@@ -93,7 +93,7 @@ sequence = ["coverage run -m pytest", "coverage report"]
 default_item_type = "cmd"
 
 [tool.poe.tasks.test-browser]
-help = "Open the site in headless Chrome, on a phone and a computer, light and dark"
+help = "Open and use the site in headless Chrome, on a phone and a computer"
 cmd = "pytest -m browser"
 
 [tool.poe.tasks.check]

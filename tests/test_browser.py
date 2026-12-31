@@ -24,6 +24,7 @@ TYPES = {
     ".css": "text/css",
     ".js": "text/javascript",
     ".json": "application/json",
+    ".woff2": "font/woff2",
 }
 # What a product page adds to its own HTML to carry the menu.
 PRODUCT = f"""<!doctype html>
@@ -86,12 +87,22 @@ def serve(page: Page, site: Path, missing: tuple[str, ...] = ()) -> list[str]:
 
 
 def names(page: Page) -> list[str]:
-    return page.locator(".portfolio-menu a").all_inner_texts()
+    return page.locator(".portfolio-menu > a").all_inner_texts()
+
+
+def open_portal(page: Page, address: str = build.SITE) -> None:
+    page.goto(address)
+    page.wait_for_function("document.body.dataset.state === 'ready'")
+    page.wait_for_selector(".menu-products")
+
+
+def shown(page: Page) -> list[str]:
+    return page.locator(".product:visible h3").all_inner_texts()
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("width", [320, 390, 768, 1280])
-def test_the_page_fits_the_screen(
+def test_the_page_fits_the_screen_and_is_always_light(
     browser: Browser, site: Path, width: int, scheme: str
 ) -> None:
     page = browser.new_page(
@@ -100,17 +111,86 @@ def test_the_page_fits_the_screen(
     )
     problems = serve(page, site)
 
-    page.goto(build.SITE)
+    open_portal(page)
+    page.click("#open-all")
+    page.click(".menu-products button")
 
     assert page.evaluate("document.documentElement.scrollWidth") <= width
+    box = page.locator("#menu-products").bounding_box()
+    assert box is not None
+    assert box["x"] >= 0
+    assert box["x"] + box["width"] <= width
     background = page.evaluate("getComputedStyle(document.body).backgroundColor")
-    assert (
-        background
-        == {
-            "light": "rgb(245, 247, 249)",
-            "dark": "rgb(19, 24, 29)",
-        }[scheme]
-    )
+    assert background == "rgb(255, 255, 255)"
+    assert problems == []
+    page.close()
+
+
+def test_the_products_can_be_filtered(browser: Browser, site: Path) -> None:
+    page = browser.new_page()
+    problems = serve(page, site)
+    open_portal(page)
+    products = build.load()
+
+    page.click("[data-show=planned]")
+    assert shown(page) == [p.name for p in products if p.status == "planned"]
+    assert page.inner_text("#shown") == "Showing 7 of 9 products."
+    assert page.is_hidden("section[data-status=available]")
+
+    page.fill("#find", "OPENFDA")
+    assert shown(page) == ["Drug safety signals", "Label search"]
+
+    page.fill("#find", "nothing like this")
+    assert shown(page) == []
+    page.click("#clear")
+    assert len(shown(page)) == 9
+    assert page.input_value("#find") == ""
+    assert problems == []
+    page.close()
+
+
+def test_a_capsule_leads_to_its_product(browser: Browser, site: Path) -> None:
+    """Also when the filters had hidden it."""
+    page = browser.new_page()
+    problems = serve(page, site)
+    open_portal(page)
+    page.click("[data-show=available]")
+    assert page.is_hidden("#label-search")
+
+    page.focus('.cells a[href="#label-search"]')
+    assert page.locator(".cells .lit").count() == 2  # Assistant and Platform
+    page.keyboard.press("Enter")
+    page.wait_for_function("location.hash === '#label-search'")
+
+    assert page.is_visible("#label-search dl")
+    assert "product labels of openFDA" in page.inner_text("#label-search dl")
+    assert problems == []
+    page.close()
+
+
+def test_details_open_together(browser: Browser, site: Path) -> None:
+    page = browser.new_page()
+    problems = serve(page, site)
+    open_portal(page)
+
+    page.click("#open-all")
+    assert page.locator("details[open]").count() == 9
+    page.click("#open-all")
+    assert page.locator("details[open]").count() == 0
+    assert problems == []
+    page.close()
+
+
+def test_the_page_is_whole_without_javascript(browser: Browser, site: Path) -> None:
+    page = browser.new_page(java_script_enabled=False)
+    problems = serve(page, site)
+
+    page.goto(build.SITE)
+
+    assert len(shown(page)) == 9
+    assert page.is_hidden("#tools")
+    page.click("#label-search summary")
+    assert page.is_visible("#label-search dl")
     assert problems == []
     page.close()
 
@@ -134,14 +214,19 @@ def test_a_product_page_gets_the_whole_menu(browser: Browser, site: Path) -> Non
     problems = serve(page, site)
 
     page.goto(f"{CATALOG}?q=x")
-    page.wait_for_function(
-        "!document.querySelector('.portfolio-menu').textContent.includes('Its own')"
-    )
+    page.wait_for_selector(".menu-products")
 
     assert names(page) == [build.OWNER, "Medicines catalog"]
-    assert page.locator("[aria-current=page]").all_inner_texts() == [
-        "Medicines catalog"
-    ]
+    assert page.is_hidden("#menu-products")
+    page.focus(".menu-products button")
+    page.keyboard.press("Enter")
+    items = page.locator("#menu-products li")
+    assert items.count() == len(build.load())
+    assert items.first.inner_text().split("\n") == ["Medicines catalog", "Ready to use"]
+    assert page.locator("#menu-products a").count() == 1  # planned ones are text
+    page.keyboard.press("Escape")
+    assert page.is_hidden("#menu-products")
+    assert page.evaluate("document.activeElement.textContent") == "Products"
     assert problems == []
     page.close()
 
